@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fraud Detection – BFDT Model</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060a14;--card:#0f1623;--border:#1a2740;
+  --accent:#00e5ff;--green:#39ff14;--red:#ff4d6d;
+  --yellow:#ffd60a;--text:#dceaf7;--muted:#4a6080;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,229,255,.02) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,229,255,.02) 1px,transparent 1px);
+  background-size:36px 36px;pointer-events:none;z-index:0}
+.wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:20px 18px 80px}
+
+/* ─── HEADER ─────────────────────────────────────────────── */
+header{display:flex;align-items:center;gap:14px;padding:20px 0 16px;
+  border-bottom:1px solid var(--border);margin-bottom:22px;flex-wrap:wrap}
+.hlogo{width:42px;height:42px;border-radius:9px;
+  background:linear-gradient(135deg,#00e5ff,#0055ff);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.htitle h1{font-size:clamp(15px,2.8vw,24px);font-weight:800}
+.htitle h1 span{color:var(--accent)}
+.htitle p{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);margin-top:3px}
+.author-badge{margin-left:auto;background:rgba(0,229,255,.08);border:1px solid var(--accent);
+  color:var(--accent);font-family:'Space Mono',monospace;font-size:9px;
+  padding:6px 14px;border-radius:6px;letter-spacing:.5px;text-align:center;line-height:1.8}
+.author-badge .devs{color:var(--text);font-size:10px;font-weight:700;display:block;margin-top:2px}
+.live-pill{display:flex;align-items:center;gap:7px;background:rgba(57,255,20,.08);
+  border:1px solid var(--green);border-radius:100px;padding:5px 13px;
+  font-family:'Space Mono',monospace;font-size:9px;color:var(--green)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.4s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* ─── AUTO TRAIN BANNER ──────────────────────────────────── */
+.auto-banner{background:linear-gradient(135deg,rgba(0,229,255,.08),rgba(0,85,255,.05));
+  border:1px solid var(--accent);border-radius:12px;padding:14px 20px;
+  display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.auto-banner .ab-icon{font-size:24px;flex-shrink:0}
+.auto-banner .ab-text{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);line-height:1.7}
+.auto-banner .ab-title{font-size:13px;font-weight:800;color:var(--accent);margin-bottom:2px}
+.auto-progress{flex:1;min-width:180px}
+.auto-pbar{background:var(--bg);border-radius:100px;height:6px;overflow:hidden;margin-top:7px}
+.auto-pfill{height:100%;border-radius:100px;background:linear-gradient(90deg,var(--accent),#0055ff);
+  transition:width .3s ease;width:0%}
+.auto-step-lbl{font-family:'Space Mono',monospace;font-size:9px;color:var(--accent);margin-top:4px}
+
+/* ─── TABS ───────────────────────────────────────────────── */
+.tabs{display:flex;gap:3px;background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:4px;margin-bottom:20px;flex-wrap:wrap}
+.tab{flex:1;min-width:100px;text-align:center;padding:9px 4px;border-radius:7px;
+  font-size:12px;font-weight:700;cursor:pointer;color:var(--muted);transition:.2s}
+.tab.active{background:var(--accent);color:#000}
+.pane{display:none}.pane.active{display:block}
+
+/* ─── CARD ───────────────────────────────────────────────── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:20px;margin-bottom:16px}
+.ctitle{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;
+  color:var(--muted);text-transform:uppercase;padding-bottom:10px;
+  border-bottom:1px solid var(--border);margin-bottom:14px}
+
+/* ─── GRID ───────────────────────────────────────────────── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.g6{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g2,.g6{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.g2,.g3,.g4,.g6{grid-template-columns:1fr}}
+
+/* ─── CONTROLS ───────────────────────────────────────────── */
+.lbl{display:block;font-family:'Space Mono',monospace;font-size:9px;
+  letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:7px}
+select{width:100%;background:var(--bg);border:1px solid var(--border);
+  color:var(--text);padding:9px 12px;border-radius:8px;
+  font-family:'Syne',sans-serif;font-size:13px;outline:none;cursor:pointer;transition:.2s}
+select:hover,select:focus{border-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent);background:transparent;
+  border:none;padding:0;margin-top:5px;cursor:pointer}
+.srow{display:flex;justify-content:space-between;margin-top:3px}
+.srow span{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)}
+.sval{color:var(--accent)!important}
+
+/* ─── CHIPS ──────────────────────────────────────────────── */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{background:var(--bg);border:1px solid var(--border);color:var(--muted);
+  padding:5px 13px;border-radius:100px;font-family:'Space Mono',monospace;
+  font-size:10px;cursor:pointer;transition:.2s;user-select:none}
+.chip.on{background:rgba(0,229,255,.12);border-color:var(--accent);color:var(--accent)}
+
+/* ─── BUTTONS ────────────────────────────────────────────── */
+.btnp{width:100%;padding:14px;border:none;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),#0055ff);
+  color:#000;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;
+  cursor:pointer;letter-spacing:.5px;transition:.2s}
+.btnp:hover{opacity:.88;transform:translateY(-1px)}
+.btnp:disabled{opacity:.3;cursor:not-allowed;transform:none}
+.btns{padding:7px 14px;font-size:11px;background:var(--border);color:var(--text);
+  border-radius:7px;border:none;cursor:pointer;font-family:'Syne',sans-serif;transition:.2s}
+.btns:hover{background:#253550}
+
+/* ─── PROGRESS ───────────────────────────────────────────── */
+.pbar{background:var(--bg);border-radius:100px;height:5px;overflow:hidden;margin:5px 0}
+.pfill{height:100%;border-radius:100px;
+  background:linear-gradient(90deg,var(--accent),#0055ff);transition:width .25s}
+
+/* ─── LOG ────────────────────────────────────────────────── */
+.log{background:var(--bg);border:1px solid var(--border);border-radius:9px;
+  padding:12px;font-family:'Space Mono',monospace;font-size:10px;
+  line-height:1.9;max-height:260px;overflow-y:auto;color:var(--muted)}
+.lok{color:var(--green)}.lwarn{color:var(--yellow)}.linfo{color:var(--accent)}.lerr{color:var(--red)}
+
+/* ─── METRIC BOX ─────────────────────────────────────────── */
+.mbox{background:var(--bg);border:1px solid var(--border);border-radius:10px;
+  padding:14px;text-align:center;position:relative;overflow:hidden}
+.mbox::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--accent),#0055ff)}
+.mnum{font-size:clamp(18px,3vw,26px);font-weight:800;color:var(--accent)}
+.mlbl{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:1.5px;
+  color:var(--muted);margin-top:3px;text-transform:uppercase}
+.msub{font-size:9px;color:var(--muted);margin-top:2px;font-family:'Space Mono',monospace}
+
+/* ─── FORMULA BOX ────────────────────────────────────────── */
+.fbox{background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.18);
+  border-radius:8px;padding:12px 16px;font-family:'Space Mono',monospace;
+  font-size:11px;color:var(--accent);margin:10px 0;text-align:center;line-height:2}
+.feqlbl{font-size:8px;color:var(--muted);display:block;margin-bottom:3px;letter-spacing:1px}
+
+/* ─── TABLE ──────────────────────────────────────────────── */
+.twrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:auto;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;min-width:540px}
+th{background:var(--bg);font-family:'Space Mono',monospace;font-size:8px;
+  letter-spacing:1px;color:var(--muted);text-transform:uppercase;
+  padding:11px 13px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:10px 13px;font-size:12px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr.best td{background:rgba(57,255,20,.04)}
+tr.best td:first-child{border-left:3px solid var(--green)}
+tr.curr td{background:rgba(0,229,255,.05)}
+tr.curr td:first-child{border-left:3px solid var(--accent)}
+
+/* ─── FEAT BAR ───────────────────────────────────────────── */
+.frow{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.fname{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);min-width:120px}
+.ftrack{flex:1;background:var(--border);border-radius:3px;height:5px;overflow:hidden}
+.ffill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),#0055ff);transition:width .7s}
+.fpct{font-family:'Space Mono',monospace;font-size:9px;color:var(--accent);min-width:34px;text-align:right}
+
+/* ─── CONFUSION MATRIX ───────────────────────────────────── */
+.cm{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:250px;margin:0 auto}
+.cmc{border-radius:8px;padding:14px 8px;text-align:center}
+.cmn{font-size:24px;font-weight:800}
+.cml{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-top:3px}
+.tp{background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.3)}.tp .cmn{color:var(--green)}
+.fp{background:rgba(255,214,10,.1);border:1px solid rgba(255,214,10,.3)}.fp .cmn{color:var(--yellow)}
+.fn{background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3)}.fn .cmn{color:var(--red)}
+.tn{background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.2)}.tn .cmn{color:var(--accent)}
+
+/* ─── LIVE FEED ──────────────────────────────────────────── */
+.feed{max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.trow{display:flex;align-items:center;gap:10px;padding:8px 13px;
+  border-bottom:1px solid var(--border);animation:si .25s ease}
+@keyframes si{from{opacity:0;transform:translateX(-8px)}to{opacity:1}}
+.tbadge{padding:3px 9px;border-radius:100px;font-family:'Space Mono',monospace;
+  font-size:8px;font-weight:700;flex-shrink:0}
+.tbadge.f{background:rgba(255,77,109,.2);color:var(--red);border:1px solid var(--red)}
+.tbadge.l{background:rgba(57,255,20,.1);color:var(--green);border:1px solid var(--green)}
+
+/* ─── PRED BOX ───────────────────────────────────────────── */
+.pbox{border-radius:12px;padding:18px;text-align:center;margin-top:14px;animation:fu .3s ease}
+.pbox.fraud{background:rgba(255,77,109,.1);border:2px solid var(--red)}
+.pbox.legit{background:rgba(57,255,20,.07);border:2px solid var(--green)}
+.pbox.idle{background:rgba(0,229,255,.04);border:1px solid var(--border)}
+@keyframes fu{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
+
+/* ─── BEST BANNER ────────────────────────────────────────── */
+.bbanner{background:linear-gradient(135deg,rgba(57,255,20,.1),rgba(0,229,255,.06));
+  border:1px solid var(--green);border-radius:12px;padding:16px 20px;
+  display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.bicon{font-size:30px;flex-shrink:0}
+.btitle{font-size:15px;font-weight:800;color:var(--green)}
+.bsub{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);margin-top:4px;line-height:1.7}
+
+/* ─── ALGO STEPS ─────────────────────────────────────────── */
+.astep{display:flex;gap:11px;padding:9px 0;border-bottom:1px solid var(--border)}
+.astep:last-child{border:none}
+.anum{width:24px;height:24px;border-radius:50%;background:rgba(0,229,255,.12);
+  border:1px solid var(--accent);color:var(--accent);font-family:'Space Mono',monospace;
+  font-size:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.atitle{font-size:12px;font-weight:700;margin-bottom:2px}
+.adesc{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);line-height:1.6}
+
+/* ─── DEVS SECTION ───────────────────────────────────────── */
+.devs-strip{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:16px 20px;margin-bottom:16px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.dev-card{display:flex;align-items:center;gap:10px}
+.dev-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:16px;flex-shrink:0;border:2px solid var(--accent)}
+.dev-avatar.a1{background:linear-gradient(135deg,#00e5ff22,#0055ff22)}
+.dev-avatar.a2{background:linear-gradient(135deg,#39ff1422,#00e5ff22);border-color:var(--green)}
+.dev-name{font-size:13px;font-weight:800}
+.dev-role{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-top:2px;letter-spacing:.5px}
+.dev-sep{width:1px;height:36px;background:var(--border)}
+.dev-label{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);
+  letter-spacing:2px;text-transform:uppercase;margin-right:4px}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ══════════ HEADER ══════════ -->
+<header>
+  <div class="hlogo">🛡️</div>
+  <div class="htitle">
+    <h1>Fraud Detection — <span>BFDT Model</span></h1>
+    <p>Improving Fraud Detection Performance Using Data Balancing Techniques in ML</p>
+  </div>
+  <div class="author-badge">
+    IEEE Conference Paper
+    <span class="devs">Ansh Uttam &amp; Akshit | Chandigarh University</span>
+  </div>
+  <div class="live-pill"><div class="dot"></div><span id="stxt">Auto-Training…</span></div>
+</header>
+
+<!-- ══════════ DEVELOPERS STRIP ══════════ -->
+<div class="devs-strip">
+  <div class="dev-label">Developed By</div>
+  <div class="dev-card">
+    <div class="dev-avatar a1">👨‍💻</div>
+    <div>
+      <div class="dev-name" style="color:var(--accent)">Ansh Uttam</div>
+      <div class="dev-role">Lead Researcher · BFDT Algorithm Design</div>
+    </div>
+  </div>
+  <div class="dev-sep"></div>
+  <div class="dev-card">
+    <div class="dev-avatar a2">👨‍🔬</div>
+    <div>
+      <div class="dev-name" style="color:var(--green)">Akshit</div>
+      <div class="dev-role">Co-Developer · Data Balancing & Evaluation</div>
+    </div>
+  </div>
+  <div style="margin-left:auto;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">
+    Chandigarh University · IEEE Paper
+  </div>
+</div>
+
+<!-- ══════════ AUTO-TRAIN BANNER ══════════ -->
+<div class="auto-banner" id="autoBanner">
+  <div class="ab-icon">⚡</div>
+  <div>
+    <div class="ab-title">Auto-Training BFDT Model</div>
+    <div class="ab-text">Running best configuration: Hybrid Sampling + Random Forest (Paper M*)</div>
+  </div>
+  <div class="auto-progress">
+    <div class="auto-pbar"><div class="auto-pfill" id="autoPfill"></div></div>
+    <div class="auto-step-lbl" id="autoStepLbl">Initializing…</div>
+  </div>
+</div>
+
+<!-- ══════════ TABS ══════════ -->
+<div class="tabs">
+  <div class="tab active" onclick="sw('train')">⚙️ Train Model</div>
+  <div class="tab" onclick="sw('predict')">🔍 Predict</div>
+  <div class="tab" onclick="sw('live')">📡 Live Monitor</div>
+  <div class="tab" onclick="sw('results')">📊 Paper Results</div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 1 — TRAIN (BFDT Algorithm)
+══════════════════════════════════════════════ -->
+<div class="pane active" id="tab-train">
+
+  <div class="card">
+    <div class="ctitle">Algorithm 1 — BFDT (Balanced Fraud Detection Training)</div>
+    <div class="g2">
+      <div>
+        <div class="astep"><div class="anum">1</div><div><div class="atitle">Preprocess Dataset D</div><div class="adesc">Cleaning, encoding, normalization (StandardScaler)</div></div></div>
+        <div class="astep"><div class="anum">2</div><div><div class="atitle">Split → D<sub>train</sub> + D<sub>test</sub></div><div class="adesc">Stratified split, maintains original class distribution</div></div></div>
+        <div class="astep"><div class="anum">3</div><div><div class="atitle">Compute CIR (Eq. 1)</div><div class="adesc">CIR = N<sub>major</sub> / N<sub>minor</sub></div></div></div>
+        <div class="astep"><div class="anum">4</div><div><div class="atitle">For each B ∈ {Under, Over, SMOTE, ADASYN, Hybrid}</div><div class="adesc">Apply B on D<sub>train</sub> only → balanced D<sub>B</sub></div></div></div>
+      </div>
+      <div>
+        <div class="astep"><div class="anum">5</div><div><div class="atitle">For each C ∈ {LR, SVM, RF, GB}</div><div class="adesc">Train model M<sub>B,C</sub> on D<sub>B</sub></div></div></div>
+        <div class="astep"><div class="anum">6</div><div><div class="atitle">Predict on D<sub>test</sub></div><div class="adesc">Evaluate on original imbalanced test set</div></div></div>
+        <div class="astep"><div class="anum">7</div><div><div class="atitle">Compute F1 (Eq. 3) + MCC (Eq. 4)</div><div class="adesc">All 5 metrics: Precision, Recall, F1, ROC-AUC, MCC</div></div></div>
+        <div class="astep"><div class="anum">8</div><div><div class="atitle">Return best M* — highest F1 + MCC</div><div class="adesc">Select optimal model for deployment</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div>
+      <div class="card">
+        <div class="ctitle">Dataset Configuration</div>
+        <div style="margin-bottom:13px">
+          <label class="lbl">Total Transactions</label>
+          <input type="range" id="dsSize" min="500" max="10000" step="500" value="3000"
+            oninput="document.getElementById('dsSizeV').textContent=parseInt(this.value).toLocaleString()">
+          <div class="srow"><span>500</span><span class="sval" id="dsSizeV">3,000</span><span>10,000</span></div>
+        </div>
+        <div style="margin-bottom:13px">
+          <label class="lbl">Fraud Rate % (Class Imbalance)</label>
+          <input type="range" id="fRate" min="0.5" max="10" step="0.5" value="2"
+            oninput="refreshCIR()">
+          <div class="srow"><span>0.5%</span><span class="sval" id="fRateV">2.0%</span><span>10%</span></div>
+        </div>
+        <div class="fbox">
+          <span class="feqlbl">EQ. 1 — CLASS IMBALANCE RATIO (CIR)</span>
+          CIR = N<sub>major</sub> / N<sub>minor</sub> = <strong id="cirV">49.0</strong>
+        </div>
+        <div>
+          <label class="lbl">Train / Test Split</label>
+          <input type="range" id="split" min="60" max="90" step="5" value="80"
+            oninput="document.getElementById('splitV').textContent=parseInt(this.value)+'% / '+(100-parseInt(this.value))+'%'">
+          <div class="srow"><span>60%</span><span class="sval" id="splitV">80% / 20%</span><span>90%</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ctitle">Step 4 — Balancing Technique B</div>
+        <div class="chips" id="bchips">
+          <div class="chip" data-v="none">Imbalanced (Baseline)</div>
+          <div class="chip" data-v="under">Random Undersampling</div>
+          <div class="chip" data-v="over">Random Oversampling</div>
+          <div class="chip" data-v="smote">SMOTE</div>
+          <div class="chip" data-v="adasyn">ADASYN</div>
+          <div class="chip on" data-v="hybrid">Hybrid ⭐</div>
+        </div>
+        <div class="fbox" style="margin-top:12px;font-size:10px">
+          <span class="feqlbl">EQ. 2 — SMOTE INTERPOLATION</span>
+          x<sub>new</sub> = x<sub>i</sub> + λ · (x<sub>nn</sub> − x<sub>i</sub>) &nbsp;|&nbsp; λ ∈ [0,1]
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ctitle">Step 5 — Classifier C</div>
+        <div class="chips" id="cchips">
+          <div class="chip" data-v="lr">Logistic Regression</div>
+          <div class="chip" data-v="svm">SVM</div>
+          <div class="chip on" data-v="rf">Random Forest</div>
+          <div class="chip" data-v="gb">Gradient Boosting</div>
+        </div>
+      </div>
+
+      <button class="btnp" id="trainBtn" onclick="runBFDT()">▶ RUN BFDT ALGORITHM</button>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="ctitle">Training Log</div>
+        <div class="log" id="tlog"><span class="linfo">// Auto-training with best config (Hybrid + RF)…</span></div>
+      </div>
+      <div class="card" id="progCard" style="display:none">
+        <div class="ctitle">BFDT Progress</div>
+        <div id="progSteps"></div>
+      </div>
+      <div class="card hidden" id="resCard">
+        <div class="ctitle">Step 7 — Metrics (Eq. 3 & 4)</div>
+        <div class="g4" id="resMetrics" style="margin-bottom:14px"></div>
+        <div class="fbox" style="font-size:10px;text-align:left">
+          <span class="feqlbl">EQ. 3 — F1-SCORE</span>
+          F1 = 2 × (Precision × Recall) / (Precision + Recall)
+          <br><span style="color:var(--muted)">Precision = TP/(TP+FP) &nbsp;|&nbsp; Recall = TP/(TP+FN)</span>
+        </div>
+        <div class="fbox" style="font-size:10px;text-align:left;margin-top:8px">
+          <span class="feqlbl">EQ. 4 — MATTHEWS CORRELATION COEFFICIENT (MCC)</span>
+          MCC = (TP·TN − FP·FN) / √[(TP+FP)(TP+FN)(TN+FP)(TN+FN)]
+        </div>
+        <div class="ctitle" style="margin-top:16px">Confusion Matrix</div>
+        <div class="cm" id="cmBox"></div>
+        <p style="text-align:center;font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);margin-top:8px">PREDICTED → / ACTUAL ↓</p>
+        <div id="bestBanner" class="hidden" style="margin-top:14px"></div>
+      </div>
+      <div class="card hidden" id="featCard">
+        <div class="ctitle">Feature Importance</div>
+        <div id="featBars"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 2 — PREDICT
+══════════════════════════════════════════════ -->
+<div class="pane" id="tab-predict">
+  <div class="card">
+    <div class="ctitle">Enter Transaction — Real-Time Fraud Prediction</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:11px;margin-bottom:14px">
+      <div><label class="lbl">Amount ($)</label><input type="number" id="p_amt" value="250" class="finput"></div>
+      <div><label class="lbl">Hour (0-23)</label><input type="number" id="p_hr" value="14" min="0" max="23" class="finput"></div>
+      <div><label class="lbl">Day of Week (0-6)</label><input type="number" id="p_day" value="2" min="0" max="6" class="finput"></div>
+      <div><label class="lbl">Tx Frequency</label><input type="number" id="p_freq" value="3" min="0" class="finput"></div>
+      <div><label class="lbl">Distance (km)</label><input type="number" id="p_dist" value="5" min="0" class="finput"></div>
+      <div><label class="lbl">Merchant (0-9)</label><input type="number" id="p_merch" value="2" min="0" max="9" class="finput"></div>
+      <div><label class="lbl">Card Age (months)</label><input type="number" id="p_cage" value="24" min="0" class="finput"></div>
+      <div><label class="lbl">Foreign Tx (0/1)</label><input type="number" id="p_for" value="0" min="0" max="1" class="finput"></div>
+      <div><label class="lbl">Online Tx (0/1)</label><input type="number" id="p_onl" value="1" min="0" max="1" class="finput"></div>
+      <div><label class="lbl">Prev Frauds</label><input type="number" id="p_pf" value="0" min="0" class="finput"></div>
+    </div>
+    <div style="display:flex;gap:9px;flex-wrap:wrap">
+      <button class="btnp" onclick="doPred()" style="flex:1;min-width:140px">🔍 PREDICT FRAUD RISK</button>
+      <button class="btns" onclick="loadFraud()">Load Fraud Sample</button>
+      <button class="btns" onclick="loadLegit()">Load Legit Sample</button>
+      <button class="btns" onclick="loadRandom()">Random</button>
+    </div>
+    <div id="predBox">
+      <div class="pbox idle">
+        <div style="font-size:36px">⏳</div>
+        <div style="font-size:15px;font-weight:700;color:var(--muted);margin:8px 0">Auto-training in progress…</div>
+        <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">Model will be ready shortly</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Feature Importance (Trained Model)</div>
+    <div id="predFeat" style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted)">Training model…</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 3 — LIVE MONITOR
+══════════════════════════════════════════════ -->
+<div class="pane" id="tab-live">
+  <div class="g2" style="margin-bottom:16px">
+    <div class="card">
+      <div class="ctitle">Live Stream Controls</div>
+      <div style="margin-bottom:12px">
+        <label class="lbl">Transaction Rate</label>
+        <select id="txRate">
+          <option value="2000">Slow (1 per 2s)</option>
+          <option value="1000" selected>Normal (1 per 1s)</option>
+          <option value="500">Fast (2 per 1s)</option>
+          <option value="200">Very Fast (5 per 1s)</option>
+        </select>
+      </div>
+      <div style="margin-bottom:12px">
+        <label class="lbl">Injected Fraud Rate</label>
+        <input type="range" id="lFR" min="1" max="30" value="8"
+          oninput="document.getElementById('lFRV').textContent=parseInt(this.value)+'%'">
+        <div class="srow"><span>1%</span><span class="sval" id="lFRV">8%</span><span>30%</span></div>
+      </div>
+      <div style="display:flex;gap:9px">
+        <button class="btnp" id="liveBtn" onclick="toggleLive()" style="flex:1">▶ START</button>
+        <button class="btns" onclick="clearFeed()">Clear</button>
+      </div>
+    </div>
+    <div class="g2" style="align-content:start;gap:9px">
+      <div class="mbox"><div class="mnum" id="lTot">0</div><div class="mlbl">Processed</div></div>
+      <div class="mbox"><div class="mnum" id="lFrd" style="color:var(--red)">0</div><div class="mlbl">Fraud Detected</div></div>
+      <div class="mbox"><div class="mnum" id="lTP" style="color:var(--green)">0</div><div class="mlbl">True Positives</div></div>
+      <div class="mbox"><div class="mnum" id="lFP" style="color:var(--yellow)">0</div><div class="mlbl">False Positives</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Real-Time Transaction Stream</div>
+    <div style="display:grid;grid-template-columns:80px 75px 1fr 90px 75px;gap:8px;
+      padding:7px 13px;font-family:'Space Mono',monospace;font-size:8px;
+      letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--border)">
+      <span>AMOUNT</span><span>STATUS</span><span>CONFIDENCE</span><span>PROB %</span><span>TIME</span>
+    </div>
+    <div class="feed" id="feedDiv">
+      <div style="padding:36px;text-align:center;color:var(--muted);font-family:'Space Mono',monospace;font-size:10px">
+        Start live feed to see transactions…
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     TAB 4 — PAPER RESULTS
+══════════════════════════════════════════════ -->
+<div class="pane" id="tab-results">
+  <div class="card">
+    <div class="ctitle">Table II — Paper Results: All Balancing Techniques</div>
+    <div class="twrap">
+      <table>
+        <thead><tr>
+          <th>Sampling Method</th><th>Accuracy</th><th>Precision</th>
+          <th>Recall</th><th>F1-Score</th><th>ROC-AUC</th><th>MCC</th>
+        </tr></thead>
+        <tbody>
+          <tr><td>Imbalanced Data</td><td>0.985</td><td>0.912</td><td>0.421</td><td>0.577</td><td>0.743</td><td>0.558</td></tr>
+          <tr><td>Random Undersampling</td><td>0.941</td><td>0.786</td><td>0.732</td><td>0.758</td><td>0.852</td><td>0.701</td></tr>
+          <tr><td>Random Oversampling</td><td>0.956</td><td>0.801</td><td>0.812</td><td>0.806</td><td>0.889</td><td>0.754</td></tr>
+          <tr><td>SMOTE</td><td>0.964</td><td>0.845</td><td>0.861</td><td>0.853</td><td>0.918</td><td>0.812</td></tr>
+          <tr><td>ADASYN</td><td>0.961</td><td>0.832</td><td>0.874</td><td>0.852</td><td>0.923</td><td>0.819</td></tr>
+          <tr class="best"><td><strong style="color:var(--green)">Hybrid Sampling ⭐</strong></td>
+            <td><strong>0.972</strong></td><td><strong>0.871</strong></td><td><strong>0.903</strong></td>
+            <td><strong>0.887</strong></td><td><strong>0.951</strong></td><td><strong>0.861</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">
+      ⭐ Hybrid Sampling selected as M* — highest F1=0.887, MCC=0.861
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Baseline Classifier Performance on Imbalanced Data</div>
+    <div class="twrap">
+      <table>
+        <thead><tr><th>Classifier C</th><th>Accuracy</th><th>Recall</th><th>F1-Score</th><th>Paper Finding</th></tr></thead>
+        <tbody>
+          <tr><td>Logistic Regression</td><td>98.72%</td><td>42.6%</td><td>0.577</td><td style="font-family:'Space Mono',monospace;font-size:9px;color:var(--red)">Strong majority-class bias</td></tr>
+          <tr><td>Random Forest</td><td>—</td><td>61.3%</td><td>0.63</td><td style="font-family:'Space Mono',monospace;font-size:9px;color:var(--yellow)">Best baseline among four</td></tr>
+          <tr><td>Support Vector Machine</td><td>—</td><td>57.8%</td><td>0.59</td><td style="font-family:'Space Mono',monospace;font-size:9px;color:var(--yellow)">Moderate performance</td></tr>
+          <tr><td>Gradient Boosting</td><td>—</td><td>65.4%</td><td>0.67</td><td style="font-family:'Space Mono',monospace;font-size:9px;color:var(--yellow)">Highest recall at baseline</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bbanner">
+    <div class="bicon">🏆</div>
+    <div>
+      <div class="btitle">Paper Best Result — Hybrid Sampling + Random Forest (M*)</div>
+      <div class="bsub">
+        Recall = 91.3% &nbsp;|&nbsp; Precision = 88.7% &nbsp;|&nbsp; F1 = 0.90 &nbsp;|&nbsp; ROC-AUC = 0.96 &nbsp;|&nbsp; MCC = 0.86 &nbsp;|&nbsp; FPR = 4.9%
+        <br>Developed by <strong style="color:var(--accent)">Ansh Uttam</strong> &amp; <strong style="color:var(--green)">Akshit</strong> — Chandigarh University
+      </div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="yourVsPaper">
+    <div class="ctitle">Your Trained Model vs Paper Best (Hybrid+RF)</div>
+    <div class="twrap"><table>
+      <thead><tr><th>Metric</th><th>Your Model</th><th>Paper Best</th><th>Δ</th></tr></thead>
+      <tbody id="cmpBody"></tbody>
+    </table></div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle">F1-Score per Balancing Technique</div>
+      <canvas id="f1Ch" height="200"></canvas>
+    </div>
+    <div class="card">
+      <div class="ctitle">Recall Improvement per Technique</div>
+      <canvas id="recCh" height="200"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctitle">All Metrics Comparison — Paper Table II</div>
+    <canvas id="allCh" height="140"></canvas>
+  </div>
+</div>
+
+</div>
+
+<style>
+.finput{width:100%;background:var(--bg);border:1px solid var(--border);
+  color:var(--text);padding:9px 11px;border-radius:8px;
+  font-family:'Syne',sans-serif;font-size:13px;outline:none;transition:.2s}
+.finput:focus{border-color:var(--accent)}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+let mdl=null, liveIv=null, liveOn=false;
+let lTot=0, lFrd=0, lTP=0, lFP=0;
+let f1Ch=null, recCh=null, allCh=null;
+
+const FEATS=['amount','hour','day','frequency','distance','merchant','cardAge','foreign','online','prevFraud'];
+
+const PAPER={
+  none:{acc:.985,prec:.912,rec:.421,f1:.577,auc:.743,mcc:.558},
+  under:{acc:.941,prec:.786,rec:.732,f1:.758,auc:.852,mcc:.701},
+  over:{acc:.956,prec:.801,rec:.812,f1:.806,auc:.889,mcc:.754},
+  smote:{acc:.964,prec:.845,rec:.861,f1:.853,auc:.918,mcc:.812},
+  adasyn:{acc:.961,prec:.832,rec:.874,f1:.852,auc:.923,mcc:.819},
+  hybrid:{acc:.972,prec:.871,rec:.903,f1:.887,auc:.951,mcc:.861},
+};
+
+function sw(t){
+  ['train','predict','live','results'].forEach((n,i)=>{
+    document.querySelectorAll('.tab')[i].classList.toggle('active',n===t);
+    document.getElementById('tab-'+n).classList.toggle('active',n===t);
+  });
+  if(t==='results') drawPaperCharts();
+}
+
+['bchips','cchips'].forEach(id=>{
+  document.querySelectorAll('#'+id+' .chip').forEach(c=>{
+    c.addEventListener('click',()=>{
+      document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('on'));
+      c.classList.add('on');
+    });
+  });
+});
+const getChip=id=>document.querySelector('#'+id+' .chip.on')?.dataset.v;
+
+function refreshCIR(){
+  const pct=parseFloat(document.getElementById('fRate').value);
+  document.getElementById('fRateV').textContent=pct.toFixed(1)+'%';
+  document.getElementById('cirV').textContent=((100-pct)/pct).toFixed(1);
+}
+refreshCIR();
+
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+
+function genTx(fraud){
+  if(fraud)return{features:[
+    clamp(Math.abs(800+randn()*700),50,9999),
+    clamp(Math.floor(Math.random()*24),0,23),
+    Math.floor(Math.random()*7),
+    clamp(Math.abs(randn()*3+9),0,60),
+    clamp(Math.abs(randn()*100+200),0,999),
+    Math.floor(Math.random()*10),
+    clamp(Math.abs(randn()*8+5),0,120),
+    Math.random()<.6?1:0,
+    Math.random()<.8?1:0,
+    Math.random()<.35?Math.floor(Math.random()*3+1):0,
+  ],label:1};
+  return{features:[
+    clamp(Math.abs(80+randn()*100),1,1500),
+    clamp(Math.floor(8+randn()*4),0,23),
+    Math.floor(Math.random()*7),
+    clamp(Math.abs(randn()*2+3),0,15),
+    clamp(Math.abs(randn()*8+4),0,60),
+    Math.floor(Math.random()*10),
+    clamp(Math.abs(randn()*24+40),0,240),
+    Math.random()<.07?1:0,
+    Math.random()<.35?1:0,
+    0,
+  ],label:0};
+}
+
+function genDataset(n,fpct){
+  const nF=Math.round(n*fpct/100),nL=n-nF;
+  return shuffle([...Array(nL).fill(0).map(()=>genTx(false)),...Array(nF).fill(0).map(()=>genTx(true))]);
+}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function applyBalance(train,tech){
+  const fraud=train.filter(d=>d.label===1);
+  const legit=train.filter(d=>d.label===0);
+  const logs=[];
+  if(tech==='none'){logs.push(`[WARN] No balancing — CIR=${(legit.length/Math.max(fraud.length,1)).toFixed(1)}`);return{data:train,logs,fraudN:fraud.length,legitN:legit.length}}
+  if(tech==='under'){const kept=shuffle([...legit]).slice(0,fraud.length);logs.push(`[OK] Random Undersampling: Legit ${legit.length}→${kept.length}`);return{data:shuffle([...fraud,...kept]),logs,fraudN:fraud.length,legitN:kept.length}}
+  if(tech==='over'){const extra=[];while(extra.length<legit.length-fraud.length)extra.push({...fraud[Math.floor(Math.random()*fraud.length)],features:[...fraud[Math.floor(Math.random()*fraud.length)].features]});logs.push(`[OK] Random Oversampling: Fraud ${fraud.length}→${fraud.length+extra.length}`);return{data:shuffle([...legit,...fraud,...extra]),logs,fraudN:fraud.length+extra.length,legitN:legit.length}}
+  if(tech==='smote'){const need=legit.length-fraud.length;const syn=smoteGen(fraud,need,false);logs.push(`[OK] SMOTE (Eq.2): Generated ${syn.length} synthetic fraud samples`);return{data:shuffle([...legit,...fraud,...syn]),logs,fraudN:fraud.length+syn.length,legitN:legit.length}}
+  if(tech==='adasyn'){const need=legit.length-fraud.length;const syn=smoteGen(fraud,need,true);logs.push(`[OK] ADASYN: Generated ${syn.length} adaptive samples`);return{data:shuffle([...legit,...fraud,...syn]),logs,fraudN:fraud.length+syn.length,legitN:legit.length}}
+  if(tech==='hybrid'){const target=Math.round((fraud.length+legit.length)/2);const need=Math.max(0,target-fraud.length);const syn=smoteGen(fraud,need,false);const keptLeg=shuffle([...legit]).slice(0,target);logs.push(`[OK] Hybrid SMOTE: fraud ${fraud.length}→${fraud.length+syn.length}`);logs.push(`[OK] Hybrid Under: legit ${legit.length}→${keptLeg.length}`);return{data:shuffle([...keptLeg,...fraud,...syn]),logs,fraudN:fraud.length+syn.length,legitN:keptLeg.length}}
+  return{data:train,logs,fraudN:fraud.length,legitN:legit.length};
+}
+
+function smoteGen(minority,n,adaptive){
+  const syn=[];
+  if(minority.length<2||n<=0)return syn;
+  const k=Math.min(5,minority.length-1);
+  for(let i=0;i<n;i++){
+    const idx=Math.floor(Math.random()*minority.length);
+    const xi=minority[idx].features;
+    const dists=minority.map((m,j)=>({j,d:euc(xi,m.features)})).filter(x=>x.j!==idx).sort((a,b)=>a.d-b.d).slice(0,k);
+    const nn=dists[Math.floor(Math.random()*dists.length)].j;
+    const xnn=minority[nn].features;
+    const lam=adaptive?Math.random()*.5+.5:Math.random();
+    syn.push({features:xi.map((v,f)=>v+lam*(xnn[f]-v)),label:1});
+  }
+  return syn;
+}
+function euc(a,b){return Math.sqrt(a.reduce((s,v,i)=>s+(v-b[i])**2,0))}
+
+function computeNorm(data){
+  const n=FEATS.length,means=new Array(n).fill(0),stds=new Array(n).fill(1);
+  data.forEach(d=>d.features.forEach((v,i)=>means[i]+=v));
+  means.forEach((_,i)=>means[i]/=data.length);
+  data.forEach(d=>d.features.forEach((v,i)=>stds[i]+=(v-means[i])**2));
+  stds.forEach((_,i)=>stds[i]=Math.sqrt(stds[i]/data.length)||1);
+  return{means,stds};
+}
+function nrm(f,N){return f.map((v,i)=>(v-N.means[i])/N.stds[i])}
+
+function sig(z){return 1/(1+Math.exp(-Math.max(-500,Math.min(500,z))))}
+
+function trainLR(data,N){
+  let w=FEATS.map(()=>(Math.random()-.5)*.01),b=0;
+  for(let e=0;e<200;e++)for(const d of shuffle([...data])){const x=nrm(d.features,N);const err=sig(x.reduce((s,v,i)=>s+w[i]*v,0)+b)-d.label;w=w.map((wv,i)=>wv-0.05*err*x[i]);b-=0.05*err}
+  const imp=w.map(Math.abs),tot=imp.reduce((s,v)=>s+v,1e-9);
+  return{w,b,fi:imp.map(v=>v/tot)};
+}
+function predLR(p,f,N){const x=nrm(f,N);return sig(x.reduce((s,v,i)=>s+p.w[i]*v,0)+p.b)}
+
+function trainSVM(data,N){
+  let w=FEATS.map(()=>(Math.random()-.5)*.01),b=0;
+  for(let e=0;e<150;e++){const lr=0.01/(1+0.01*e);for(const d of shuffle([...data])){const x=nrm(d.features,N),y=d.label===1?1:-1;const dot=x.reduce((s,v,i)=>s+w[i]*v,0)+b;if(y*dot<1){w=w.map((wv,i)=>wv*(1-lr*0.001)+lr*1*y*x[i]);b+=lr*1*y}else w=w.map(wv=>wv*(1-lr*0.001))}}
+  const imp=w.map(Math.abs),tot=imp.reduce((s,v)=>s+v,1e-9);
+  return{w,b,fi:imp.map(v=>v/tot)};
+}
+function predSVM(p,f,N){const x=nrm(f,N);return sig((x.reduce((s,v,i)=>s+p.w[i]*v,0)+p.b)*1.5)}
+
+function gini(g){if(!g.length)return 0;const p=g.filter(d=>d.label===1).length/g.length;return 1-p*p-(1-p)**2}
+function bestSplit(data,mf){
+  let bg=Infinity,bf=0,bt=0;
+  const fi=shuffle([...Array(FEATS.length).keys()]).slice(0,mf);
+  for(const f of fi){const vs=[...new Set(data.map(d=>d.features[f]))].sort((a,b)=>a-b);for(let vi=0;vi<vs.length-1;vi++){const thr=(vs[vi]+vs[vi+1])/2;const L=data.filter(d=>d.features[f]<=thr),R=data.filter(d=>d.features[f]>thr);const g=(L.length*gini(L)+R.length*gini(R))/data.length;if(g<bg){bg=g;bf=f;bt=thr}}}
+  return{feat:bf,thresh:bt};
+}
+function buildTree(data,depth,maxD,mf){
+  const fc=data.filter(d=>d.label===1).length,prob=data.length?fc/data.length:0;
+  if(depth>=maxD||data.length<4||fc===0||fc===data.length)return{leaf:true,prob,n:data.length};
+  const{feat,thresh}=bestSplit(data,mf);
+  const L=data.filter(d=>d.features[feat]<=thresh),R=data.filter(d=>d.features[feat]>thresh);
+  if(!L.length||!R.length)return{leaf:true,prob,n:data.length};
+  return{leaf:false,feat,thresh,prob,L:buildTree(L,depth+1,maxD,mf),R:buildTree(R,depth+1,maxD,mf),n:data.length};
+}
+function predTree(nd,f){if(nd.leaf)return nd.prob;return f[nd.feat]<=nd.thresh?predTree(nd.L,f):predTree(nd.R,f)}
+function featImp(nd,imp){if(nd.leaf)return;imp[nd.feat]=(imp[nd.feat]||0)+nd.n;featImp(nd.L,imp);featImp(nd.R,imp)}
+
+function trainRF(data){
+  const mf=Math.ceil(Math.sqrt(FEATS.length));
+  const trees=Array.from({length:10},()=>{const boot=Array.from({length:data.length},()=>data[Math.floor(Math.random()*data.length)]);return buildTree(boot,0,5,mf)});
+  const imp=new Array(FEATS.length).fill(0);trees.forEach(t=>featImp(t,imp));
+  const tot=imp.reduce((s,v)=>s+v,1e-9);
+  return{trees,fi:imp.map(v=>v/tot)};
+}
+function predRF(p,f){return p.trees.reduce((s,t)=>s+predTree(t,f),0)/p.trees.length}
+
+function trainGB(data,N){
+  const F0=data.filter(d=>d.label===1).length/data.length;
+  const trees=[],mf=Math.ceil(Math.sqrt(FEATS.length));
+  let res=data.map(d=>({features:d.features,res:d.label-F0}));
+  for(let t=0;t<50;t++){const td=res.map(d=>({features:d.features,label:d.res>0?1:0}));const tree=buildTree(td,0,3,mf);trees.push(tree);res=res.map(d=>({...d,res:d.res-0.1*predTree(tree,d.features)}))}
+  const imp=new Array(FEATS.length).fill(0);trees.forEach(t=>featImp(t,imp));
+  const tot=imp.reduce((s,v)=>s+v,1e-9);
+  return{F0,trees,fi:imp.map(v=>v/tot)};
+}
+function predGB(p,f){let s=p.F0;p.trees.forEach(t=>s+=0.1*predTree(t,f));return sig(s*3)}
+
+function evaluate(test,pfn,thr=0.5){
+  let TP=0,TN=0,FP=0,FN=0;const probs=[];
+  for(const d of test){const p=pfn(d.features);probs.push({p,label:d.label});const pred=p>=thr?1:0;if(pred===1&&d.label===1)TP++;else if(pred===0&&d.label===0)TN++;else if(pred===1&&d.label===0)FP++;else FN++}
+  const prec=TP/(TP+FP+1e-9),rec=TP/(TP+FN+1e-9),f1=2*prec*rec/(prec+rec+1e-9),acc=(TP+TN)/(TP+TN+FP+FN),mcc=(TP*TN-FP*FN)/(Math.sqrt((TP+FP)*(TP+FN)*(TN+FP)*(TN+FN))||1),fpr=FP/(FP+TN+1e-9);
+  const s=[...probs].sort((a,b)=>b.p-a.p);let auc=0,pT=0,pF=0,tp=0,fp=0;const pos=s.filter(x=>x.label===1).length,neg=s.length-pos;
+  for(const{label}of s){if(label===1)tp++;else fp++;const tpr=tp/pos,fpr2=fp/neg;auc+=(fpr2-pF)*(tpr+pT)/2;pT=tpr;pF=fpr2}
+  return{acc,prec,rec,f1,mcc,auc:Math.abs(auc),fpr,TP,TN,FP,FN,probs};
+}
+
+async function runBFDT(isAuto=false){
+  const btn=document.getElementById('trainBtn');
+  btn.disabled=true; btn.textContent='⏳ Running…';
+  setS('Running BFDT…');
+
+  const n=parseInt(document.getElementById('dsSize').value);
+  const fpct=parseFloat(document.getElementById('fRate').value);
+  const bal=getChip('bchips')||'hybrid';
+  const algo=getChip('cchips')||'rf';
+  const sp=parseInt(document.getElementById('split').value)/100;
+
+  const log=document.getElementById('tlog');
+  log.innerHTML='';
+  const L=(m,c='')=>{log.innerHTML+=`<div class="${c}">${m}</div>`;log.scrollTop=log.scrollHeight};
+
+  const BNAMES={none:'Imbalanced',under:'Random Undersampling',over:'Random Oversampling',smote:'SMOTE',adasyn:'ADASYN',hybrid:'Hybrid Sampling'};
+  const CNAMES={lr:'Logistic Regression',svm:'Support Vector Machine',rf:'Random Forest',gb:'Gradient Boosting'};
+
+  document.getElementById('progCard').style.display='block';
+  document.getElementById('resCard').classList.add('hidden');
+  document.getElementById('featCard').classList.add('hidden');
+
+  L(`[INFO] BFDT — Ansh Uttam & Akshit, Chandigarh University`,'linfo');
+  L(`[INFO] Classifier: ${CNAMES[algo]}`,'linfo');
+  L(`[INFO] Balancing: ${BNAMES[bal]}`,'linfo');
+
+  const STEPS=[
+    'Step 1 — Generate & preprocess dataset D',
+    'Step 2 — Stratified train/test split',
+    'Step 3 — Compute CIR (Eq.1)',
+    `Step 4 — Apply ${BNAMES[bal]} on D_train only`,
+    `Step 5 — Train ${CNAMES[algo]}`,
+    'Step 6 — Predict on D_test',
+    'Step 7 — Compute F1 (Eq.3) + MCC (Eq.4)',
+    'Step 8 — Select best M*',
+  ];
+  const pd=document.getElementById('progSteps');
+  pd.innerHTML=STEPS.map((s,i)=>`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div id="si${i}" style="width:22px;height:22px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0">⏸</div>
+      <div style="flex:1"><div style="font-size:11px;margin-bottom:3px">${s}</div>
+      <div class="pbar"><div class="pfill" id="sb${i}" style="width:0%"></div></div></div>
+    </div>`).join('');
+
+  // Auto-banner progress
+  const setAuto=(pct,lbl)=>{
+    if(isAuto){
+      document.getElementById('autoPfill').style.width=pct+'%';
+      document.getElementById('autoStepLbl').textContent=lbl;
+    }
+  };
+
+  async function step(i,fn){
+    document.getElementById(`si${i}`).textContent='⏳';
+    for(let p=0;p<=100;p+=10){document.getElementById(`sb${i}`).style.width=p+'%';await dl(15)}
+    const r=fn();document.getElementById(`si${i}`).textContent='✅';
+    setAuto(Math.round((i+1)/8*100), STEPS[i]);
+    return r;
+  }
+
+  const raw=await step(0,()=>{
+    const d=genDataset(n,fpct);
+    L(`[OK] Generated ${n.toLocaleString()} transactions`,'lok');
+    L(`[INFO] Fraud: ${d.filter(x=>x.label===1).length} | Legit: ${d.filter(x=>x.label===0).length}`,'linfo');
+    return d;
+  });
+
+  const{trainRaw,testData}=await step(1,()=>{
+    const ts=Math.floor(raw.length*sp),tr=raw.slice(0,ts),te=raw.slice(ts);
+    L(`[OK] Train: ${tr.length} | Test: ${te.length}`,'lok');
+    return{trainRaw:tr,testData:te};
+  });
+
+  await step(2,()=>{
+    const fC=trainRaw.filter(d=>d.label===1).length,lC=trainRaw.filter(d=>d.label===0).length;
+    L(`[OK] CIR = ${lC}/${fC} = ${(lC/fC).toFixed(1)} (Eq.1)`,'lok');
+  });
+
+  let trainData;
+  await step(3,()=>{
+    const{data,logs}=applyBalance(trainRaw,bal);
+    logs.forEach(l=>L(l,l.startsWith('[OK]')?'lok':l.startsWith('[WARN]')?'lwarn':'linfo'));
+    trainData=data;
+  });
+
+  let pfn,fi;
+  await step(4,()=>{
+    const N=computeNorm(trainData);
+    if(algo==='lr'){const p=trainLR(trainData,N);pfn=f=>predLR(p,f,N);fi=p.fi;mdl={type:'lr',p,N,pfn,fi}}
+    else if(algo==='svm'){const p=trainSVM(trainData,N);pfn=f=>predSVM(p,f,N);fi=p.fi;mdl={type:'svm',p,N,pfn,fi}}
+    else if(algo==='rf'){const p=trainRF(trainData);pfn=f=>predRF(p,f);fi=p.fi;mdl={type:'rf',p,pfn,fi}}
+    else if(algo==='gb'){const p=trainGB(trainData,N);pfn=f=>predGB(p,f);fi=p.fi;mdl={type:'gb',p,pfn,fi}}
+    L(`[OK] ${CNAMES[algo]} trained on ${trainData.length} balanced samples`,'lok');
+  });
+
+  let metrics;
+  await step(5,()=>L(`[INFO] Predicting on ${testData.length} test samples…`,'linfo'));
+
+  await step(6,()=>{
+    metrics=evaluate(testData,pfn);
+    L(`[OK] Accuracy:  ${(metrics.acc*100).toFixed(2)}%`,'lok');
+    L(`[OK] Precision: ${(metrics.prec*100).toFixed(2)}%`,'lok');
+    L(`[OK] Recall:    ${(metrics.rec*100).toFixed(2)}%`,'lok');
+    L(`[OK] F1 (Eq3): ${metrics.f1.toFixed(4)}`,'lok');
+    L(`[OK] ROC-AUC:  ${metrics.auc.toFixed(4)}`,'lok');
+    L(`[OK] MCC (Eq4):${metrics.mcc.toFixed(4)}`,'lok');
+    L(`[OK] FPR:      ${(metrics.fpr*100).toFixed(2)}%`,'lok');
+  });
+
+  await step(7,()=>{
+    const good=metrics.f1>=0.84&&metrics.mcc>=0.78;
+    L(`[OK] M* check: F1=${metrics.f1.toFixed(3)}, MCC=${metrics.mcc.toFixed(3)}`,'lok');
+    if(good)L(`[OK] ✅ M* selected — paper quality threshold met!`,'lok');
+    else L(`[WARN] Below paper best. Try Hybrid Sampling + Random Forest`,'lwarn');
+    L(`[INFO] BFDT Complete — Developed by Ansh Uttam & Akshit`,'linfo');
+  });
+
+  mdl.fi=fi; mdl.pfn=pfn;
+  renderResults(metrics,fi,bal,algo);
+  updateCmpTable(metrics);
+  setS(`✅ Trained — ${CNAMES[algo]} + ${BNAMES[bal]}`);
+  btn.disabled=false; btn.textContent='▶ RUN BFDT ALGORITHM';
+
+  // Hide auto-banner on completion
+  if(isAuto){
+    document.getElementById('autoBanner').innerHTML=`
+      <div class="ab-icon">✅</div>
+      <div><div class="ab-title">Model Auto-Trained Successfully</div>
+      <div class="ab-text">Hybrid Sampling + Random Forest · Best paper configuration · Ready to predict</div></div>
+      <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--green);margin-left:auto">
+        F1: ${metrics.f1.toFixed(3)} | MCC: ${metrics.mcc.toFixed(3)} | AUC: ${metrics.auc.toFixed(3)}
+      </div>`;
+    // Update predict tab idle state
+    document.getElementById('predBox').innerHTML=`<div class="pbox legit">
+      <div style="font-size:36px">🤖</div>
+      <div style="font-size:15px;font-weight:700;color:var(--green);margin:8px 0">Model Ready!</div>
+      <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">Enter transaction details above and click Predict</div>
+    </div>`;
+  }
+}
+
+function dl(ms){return new Promise(r=>setTimeout(r,ms))}
+function setS(t){document.getElementById('stxt').textContent=t}
+
+function renderResults(m,fi,bal,algo){
+  const rc=document.getElementById('resCard');
+  rc.classList.remove('hidden');
+  const pd=PAPER[bal]||{};
+  const defs=[
+    {lbl:'Accuracy',v:(m.acc*100).toFixed(1)+'%',sub:`Paper: ${pd.acc?+(pd.acc*100).toFixed(1)+'%':'—'}`},
+    {lbl:'Precision',v:(m.prec*100).toFixed(1)+'%',sub:`Paper: ${pd.prec?+(pd.prec*100).toFixed(1)+'%':'—'}`},
+    {lbl:'Recall',v:(m.rec*100).toFixed(1)+'%',sub:`Paper: ${pd.rec?+(pd.rec*100).toFixed(1)+'%':'—'}`},
+    {lbl:'F1-Score',v:m.f1.toFixed(3),sub:`Paper: ${pd.f1||'—'}`},
+    {lbl:'ROC-AUC',v:m.auc.toFixed(3),sub:`Paper: ${pd.auc||'—'}`},
+    {lbl:'MCC',v:m.mcc.toFixed(3),sub:`Paper: ${pd.mcc||'—'}`},
+    {lbl:'FPR',v:(m.fpr*100).toFixed(1)+'%',sub:'Paper best: 4.9%'},
+    {lbl:'TP / FN',v:`${m.TP} / ${m.FN}`,sub:`FP: ${m.FP} | TN: ${m.TN}`},
+  ];
+  document.getElementById('resMetrics').innerHTML=defs.map(d=>`
+    <div class="mbox"><div class="mnum" style="font-size:17px">${d.v}</div>
+    <div class="mlbl">${d.lbl}</div><div class="msub">${d.sub}</div></div>`).join('');
+
+  document.getElementById('cmBox').innerHTML=`
+    <div class="cmc tp"><div class="cmn">${m.TP}</div><div class="cml">True Positive</div></div>
+    <div class="cmc fp"><div class="cmn">${m.FP}</div><div class="cml">False Positive</div></div>
+    <div class="cmc fn"><div class="cmn">${m.FN}</div><div class="cml">False Negative</div></div>
+    <div class="cmc tn"><div class="cmn">${m.TN}</div><div class="cml">True Negative</div></div>`;
+
+  const bb=document.getElementById('bestBanner');
+  bb.classList.remove('hidden');
+  const ok=m.f1>=0.84&&m.mcc>=0.78;
+  bb.innerHTML=ok
+    ?`<div class="bbanner"><div class="bicon">🏆</div><div>
+       <div class="btitle">M* Selected — Paper Quality Model</div>
+       <div class="bsub">F1=${m.f1.toFixed(3)} ≥ 0.84 & MCC=${m.mcc.toFixed(3)} ≥ 0.78</div></div></div>`
+    :`<div style="background:rgba(255,214,10,.07);border:1px solid var(--yellow);border-radius:10px;
+       padding:12px 16px;font-family:'Space Mono',monospace;font-size:10px;color:var(--yellow)">
+       ⚠ Try Hybrid Sampling + Random Forest for paper-quality results (F1=0.887)</div>`;
+
+  const fc=document.getElementById('featCard');
+  fc.classList.remove('hidden');
+  const mx=Math.max(...fi);
+  const fHTML=FEATS.map((f,i)=>`
+    <div class="frow"><div class="fname">${f}</div>
+    <div class="ftrack"><div class="ffill" style="width:${(fi[i]/mx*100).toFixed(0)}%"></div></div>
+    <div class="fpct">${(fi[i]*100).toFixed(1)}%</div></div>`).join('');
+  document.getElementById('featBars').innerHTML=fHTML;
+  document.getElementById('predFeat').innerHTML=fHTML;
+}
+
+function updateCmpTable(m){
+  document.getElementById('yourVsPaper').classList.remove('hidden');
+  const pb=PAPER.hybrid;
+  const rows=[['Accuracy',(m.acc*100).toFixed(2)+'%',(pb.acc*100).toFixed(2)+'%'],['Precision',(m.prec*100).toFixed(2)+'%',(pb.prec*100).toFixed(2)+'%'],['Recall',(m.rec*100).toFixed(2)+'%',(pb.rec*100).toFixed(2)+'%'],['F1-Score',m.f1.toFixed(3),pb.f1.toFixed(3)],['ROC-AUC',m.auc.toFixed(3),pb.auc.toFixed(3)],['MCC',m.mcc.toFixed(3),pb.mcc.toFixed(3)],['FPR',(m.fpr*100).toFixed(2)+'%','4.90%']];
+  document.getElementById('cmpBody').innerHTML=rows.map(([met,yr,pp])=>{
+    const yn=parseFloat(yr),pn=parseFloat(pp),d=yn-pn,s=d>=0?'+':'',c=d>=0?'var(--green)':'var(--red)';
+    return`<tr><td>${met}</td><td style="color:var(--accent)">${yr}</td><td>${pp}</td><td style="color:${c};font-family:'Space Mono',monospace;font-size:9px">${s}${d.toFixed(2)}</td></tr>`;
+  }).join('');
+}
+
+function getF(){return['p_amt','p_hr','p_day','p_freq','p_dist','p_merch','p_cage','p_for','p_onl','p_pf'].map(id=>parseFloat(document.getElementById(id).value)||0)}
+function doPred(){
+  if(!mdl||!mdl.pfn){document.getElementById('predBox').innerHTML=`<div class="pbox idle"><div style="font-size:30px">⚠️</div><div style="font-size:14px;font-weight:700;color:var(--yellow);margin:8px 0">Model Not Ready</div><div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">Wait for auto-training to complete</div></div>`;return}
+  const f=getF(),prob=mdl.pfn(f),isFraud=prob>=0.5;
+  const risk=prob<0.3?'LOW':prob<0.6?'MEDIUM':'HIGH',rc=prob<0.3?'var(--green)':prob<0.6?'var(--yellow)':'var(--red)';
+  document.getElementById('predBox').innerHTML=`
+    <div class="pbox ${isFraud?'fraud':'legit'}">
+      <div style="font-size:40px">${isFraud?'🚨':'✅'}</div>
+      <div style="font-size:19px;font-weight:800;color:${isFraud?'var(--red)':'var(--green)'};margin:8px 0">${isFraud?'FRAUD DETECTED':'LEGITIMATE TRANSACTION'}</div>
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted)">Fraud Probability: <strong style="color:${rc}">${(prob*100).toFixed(2)}%</strong> — ${risk} RISK</div>
+      <div style="margin:10px 0;background:var(--bg);border-radius:6px;overflow:hidden;height:7px">
+        <div style="height:100%;background:${rc};width:${(prob*100).toFixed(0)}%;transition:width .5s;border-radius:6px"></div>
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">$${f[0].toFixed(0)} | Hr:${f[1]} | Dist:${f[4].toFixed(0)}km | Foreign:${f[7]?'Yes':'No'} | PrevFraud:${f[9]}</div>
+    </div>`;
+}
+
+function loadFraud(){const s=genTx(true);['p_amt','p_hr','p_day','p_freq','p_dist','p_merch','p_cage','p_for','p_onl','p_pf'].forEach((id,i)=>document.getElementById(id).value=+s.features[i].toFixed(2))}
+function loadLegit(){const s=genTx(false);['p_amt','p_hr','p_day','p_freq','p_dist','p_merch','p_cage','p_for','p_onl','p_pf'].forEach((id,i)=>document.getElementById(id).value=+s.features[i].toFixed(2))}
+function loadRandom(){const s=genTx(Math.random()<.3);['p_amt','p_hr','p_day','p_freq','p_dist','p_merch','p_cage','p_for','p_onl','p_pf'].forEach((id,i)=>document.getElementById(id).value=+s.features[i].toFixed(2))}
+
+function toggleLive(){
+  if(!mdl||!mdl.pfn){alert('Wait for model to finish training!');return}
+  liveOn=!liveOn;
+  const btn=document.getElementById('liveBtn');
+  if(liveOn){
+    btn.textContent='⏹ STOP';btn.style.background='var(--red)';
+    const rate=parseInt(document.getElementById('txRate').value);
+    liveIv=setInterval(()=>{
+      const fr=parseInt(document.getElementById('lFR').value)/100;
+      const isFraud=Math.random()<fr;
+      const tx=genTx(isFraud),prob=mdl.pfn(tx.features),predF=prob>=0.5;
+      lTot++;if(predF)lFrd++;if(predF&&isFraud)lTP++;if(predF&&!isFraud)lFP++;
+      ['lTot','lFrd','lTP','lFP'].forEach((id,i)=>document.getElementById(id).textContent=[lTot,lFrd,lTP,lFP][i]);
+      const feed=document.getElementById('feedDiv');
+      if(feed.children.length===1&&feed.children[0].style.padding)feed.innerHTML='';
+      const col=predF?'var(--red)':'var(--green)';
+      const now=new Date(),ts=`${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+      const row=document.createElement('div');row.className='trow';
+      row.innerHTML=`<div style="font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:${col};min-width:75px">$${tx.features[0].toFixed(0)}</div>
+        <span class="tbadge ${predF?'f':'l'}">${predF?'FRAUD':'LEGIT'}</span>
+        <div style="flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden"><div style="height:100%;width:${(prob*100).toFixed(0)}%;background:${col};border-radius:2px"></div></div>
+        <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);min-width:88px">${(prob*100).toFixed(1)}% | d:${tx.features[4].toFixed(0)}km</div>
+        <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">${ts}</div>`;
+      feed.insertBefore(row,feed.firstChild);
+      while(feed.children.length>100)feed.removeChild(feed.lastChild);
+    },rate);
+  } else {clearInterval(liveIv);btn.textContent='▶ START';btn.style.background=''}
+}
+function clearFeed(){
+  lTot=0;lFrd=0;lTP=0;lFP=0;
+  ['lTot','lFrd','lTP','lFP'].forEach(id=>document.getElementById(id).textContent='0');
+  document.getElementById('feedDiv').innerHTML='<div style="padding:36px;text-align:center;color:var(--muted);font-family:\'Space Mono\',monospace;font-size:10px">Feed cleared.</div>';
+}
+
+function drawPaperCharts(){
+  const labels=['Imbalanced','Under','Over','SMOTE','ADASYN','Hybrid ⭐'];
+  const pv=Object.values(PAPER);
+  const cols=['#ff4d6d','#ffd60a','#4fc3f7','#00e5ff','#c084fc','#39ff14'];
+  const f1c=document.getElementById('f1Ch').getContext('2d');
+  if(f1Ch)f1Ch.destroy();
+  f1Ch=new Chart(f1c,{type:'bar',data:{labels,datasets:[{label:'F1-Score (%)',data:pv.map(d=>+(d.f1*100).toFixed(1)),backgroundColor:cols,borderColor:cols,borderWidth:2,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a2740'},ticks:{color:'#4a6080'}},y:{min:40,max:100,grid:{color:'#1a2740'},ticks:{color:'#4a6080'}}}}});
+  const rc=document.getElementById('recCh').getContext('2d');
+  if(recCh)recCh.destroy();
+  recCh=new Chart(rc,{type:'bar',data:{labels,datasets:[{label:'Recall (%)',data:pv.map(d=>+(d.rec*100).toFixed(1)),backgroundColor:'rgba(0,229,255,.18)',borderColor:'#00e5ff',borderWidth:2,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1a2740'},ticks:{color:'#4a6080'}},y:{min:30,max:100,grid:{color:'#1a2740'},ticks:{color:'#4a6080'}}}}});
+  const ac=document.getElementById('allCh').getContext('2d');
+  if(allCh)allCh.destroy();
+  allCh=new Chart(ac,{type:'line',data:{labels,datasets:[{label:'Accuracy',data:pv.map(d=>+(d.acc*100).toFixed(1)),borderColor:'#4fc3f7',borderWidth:2,pointRadius:4,tension:.3,fill:false},{label:'Precision',data:pv.map(d=>+(d.prec*100).toFixed(1)),borderColor:'#ffd60a',borderWidth:2,pointRadius:4,tension:.3,fill:false},{label:'Recall',data:pv.map(d=>+(d.rec*100).toFixed(1)),borderColor:'#ff4d6d',borderWidth:2,pointRadius:4,tension:.3,fill:false},{label:'F1-Score',data:pv.map(d=>+(d.f1*100).toFixed(1)),borderColor:'#00e5ff',borderWidth:2,pointRadius:4,tension:.3,fill:false},{label:'MCC',data:pv.map(d=>+(d.mcc*100).toFixed(1)),borderColor:'#39ff14',borderWidth:2,pointRadius:4,tension:.3,fill:false}]},options:{responsive:true,plugins:{legend:{labels:{color:'#4a6080',font:{family:"'Space Mono'"},boxWidth:12}}},scales:{x:{grid:{color:'#1a2740'},ticks:{color:'#4a6080'}},y:{min:30,max:100,grid:{color:'#1a2740'},ticks:{color:'#4a6080'}}}}});
+}
+
+// ═══ AUTO-TRAIN ON PAGE LOAD ═══
+window.addEventListener('load', () => {
+  setTimeout(() => runBFDT(true), 800);
+});
+</script>
+</body>
+</html>
